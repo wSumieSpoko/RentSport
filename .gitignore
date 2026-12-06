@@ -1,0 +1,9 @@
+target/
+build/
+out/
+bin/
+.idea/
+*.iml
+.vscode/
+*.class
+.DS_Store
