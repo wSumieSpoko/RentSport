@@ -66,6 +66,10 @@ public class Rental implements Entity<RentalId> {
         status = RentalStatus.RETURNED;
     }
 
+    public void extend(int additionalDays, LocalDate today) {
+        throw new UnsupportedOperationException("Przedłużanie nie jest jeszcze zaimplementowane");
+    }
+
     public Money dailyTotal() {
         return items.stream().map(RentalItem::dailyRate).reduce(Money.ZERO, Money::add);
     }
