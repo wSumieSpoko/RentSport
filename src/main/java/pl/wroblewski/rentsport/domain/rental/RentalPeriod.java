@@ -26,6 +26,10 @@ public record RentalPeriod(LocalDate start, LocalDate plannedEnd) {
         return new RentalPeriod(start, start.plusDays(days));
     }
 
+    public RentalPeriod extendedBy(int days) {
+        return new RentalPeriod(start, plannedEnd.plusDays(days));
+    }
+
     public long days() {
         return DAYS.between(start, plannedEnd);
     }
