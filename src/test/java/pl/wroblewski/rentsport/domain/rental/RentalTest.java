@@ -1,6 +1,7 @@
 package pl.wroblewski.rentsport.domain.rental;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,6 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import pl.wroblewski.rentsport.domain.common.BusinessRuleViolationException;
+import pl.wroblewski.rentsport.domain.common.InvalidStateTransitionException;
 import pl.wroblewski.rentsport.domain.common.Money;
 import pl.wroblewski.rentsport.domain.customer.CustomerId;
 import pl.wroblewski.rentsport.domain.equipment.Equipment;
@@ -57,6 +59,31 @@ class RentalTest {
     @Test
     void newRentalCannotBeLongerThanFourteenDays() {
         assertThrows(BusinessRuleViolationException.class, () -> rentalOf(15, equipment("NAR-1", 60)));
+    }
+
+    @Test
+    void returnedRentalIsNoLongerActive() {
+        Rental rental = rentalOf(3, equipment("NAR-1", 60));
+
+        rental.markReturned(START.plusDays(2));
+
+        assertFalse(rental.isActive());
+        assertEquals(START.plusDays(2), rental.returnDate().orElseThrow());
+    }
+
+    @Test
+    void rentalCannotBeReturnedTwice() {
+        Rental rental = rentalOf(3, equipment("NAR-1", 60));
+        rental.markReturned(START.plusDays(3));
+
+        assertThrows(InvalidStateTransitionException.class, () -> rental.markReturned(START.plusDays(4)));
+    }
+
+    @Test
+    void returnDateCannotPrecedeStart() {
+        Rental rental = rentalOf(3, equipment("NAR-1", 60));
+
+        assertThrows(BusinessRuleViolationException.class, () -> rental.markReturned(START.minusDays(1)));
     }
 
     @Test

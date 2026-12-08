@@ -4,9 +4,11 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import pl.wroblewski.rentsport.domain.common.BusinessRuleViolationException;
 import pl.wroblewski.rentsport.domain.common.Entity;
+import pl.wroblewski.rentsport.domain.common.InvalidStateTransitionException;
 import pl.wroblewski.rentsport.domain.common.Money;
 import pl.wroblewski.rentsport.domain.customer.CustomerId;
 import pl.wroblewski.rentsport.domain.equipment.Equipment;
@@ -26,6 +28,7 @@ public class Rental implements Entity<RentalId> {
     private final List<RentalItem> items;
     private RentalPeriod period;
     private RentalStatus status;
+    private LocalDate returnDate;
 
     private Rental(RentalId id, CustomerId customerId, List<RentalItem> items, RentalPeriod period) {
         this.id = Objects.requireNonNull(id, "id");
@@ -54,6 +57,15 @@ public class Rental implements Entity<RentalId> {
         return new Rental(id, customerId, items, period);
     }
 
+    public void markReturned(LocalDate date) {
+        requireActive("zwrócić");
+        if (date.isBefore(period.start())) {
+            throw new BusinessRuleViolationException("Data zwrotu nie może być wcześniejsza niż data wydania");
+        }
+        returnDate = date;
+        status = RentalStatus.RETURNED;
+    }
+
     public Money dailyTotal() {
         return items.stream().map(RentalItem::dailyRate).reduce(Money.ZERO, Money::add);
     }
@@ -64,6 +76,12 @@ public class Rental implements Entity<RentalId> {
 
     public boolean isOverdueOn(LocalDate date) {
         return isActive() && period.isOverdueOn(date);
+    }
+
+    private void requireActive(String action) {
+        if (!isActive()) {
+            throw new InvalidStateTransitionException("Nie można " + action + " wypożyczenia " + id + " - jest " + status.label());
+        }
     }
 
     @Override
@@ -89,5 +107,9 @@ public class Rental implements Entity<RentalId> {
 
     public RentalStatus status() {
         return status;
+    }
+
+    public Optional<LocalDate> returnDate() {
+        return Optional.ofNullable(returnDate);
     }
 }
