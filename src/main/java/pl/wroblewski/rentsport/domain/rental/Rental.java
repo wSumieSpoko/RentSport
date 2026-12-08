@@ -9,6 +9,7 @@ import java.util.Set;
 import pl.wroblewski.rentsport.domain.common.BusinessRuleViolationException;
 import pl.wroblewski.rentsport.domain.common.Entity;
 import pl.wroblewski.rentsport.domain.common.InvalidStateTransitionException;
+import pl.wroblewski.rentsport.domain.common.InvalidValueException;
 import pl.wroblewski.rentsport.domain.common.Money;
 import pl.wroblewski.rentsport.domain.customer.CustomerId;
 import pl.wroblewski.rentsport.domain.equipment.Equipment;
@@ -22,6 +23,8 @@ public class Rental implements Entity<RentalId> {
 
     public static final int MAX_ITEMS = 3;
     public static final int MAX_INITIAL_DAYS = 14;
+    public static final int MAX_TOTAL_DAYS = 21;
+    public static final int MAX_EXTENSION_DAYS = 10;
 
     private final RentalId id;
     private final CustomerId customerId;
@@ -29,6 +32,7 @@ public class Rental implements Entity<RentalId> {
     private RentalPeriod period;
     private RentalStatus status;
     private LocalDate returnDate;
+    private boolean extended;
 
     private Rental(RentalId id, CustomerId customerId, List<RentalItem> items, RentalPeriod period) {
         this.id = Objects.requireNonNull(id, "id");
@@ -67,7 +71,23 @@ public class Rental implements Entity<RentalId> {
     }
 
     public void extend(int additionalDays, LocalDate today) {
-        throw new UnsupportedOperationException("Przedłużanie nie jest jeszcze zaimplementowane");
+        requireActive("przedłużyć");
+        if (extended) {
+            throw new BusinessRuleViolationException("Wypożyczenie " + id + " było już przedłużane - można to zrobić tylko raz");
+        }
+        if (period.isOverdueOn(today)) {
+            throw new BusinessRuleViolationException("Nie można przedłużyć przeterminowanego wypożyczenia " + id);
+        }
+        if (additionalDays < 1 || additionalDays > MAX_EXTENSION_DAYS) {
+            throw new InvalidValueException("Przedłużenie musi wynosić od 1 do " + MAX_EXTENSION_DAYS + " dni");
+        }
+        RentalPeriod extendedPeriod = period.extendedBy(additionalDays);
+        if (extendedPeriod.days() > MAX_TOTAL_DAYS) {
+            throw new BusinessRuleViolationException(
+                    "Łączny okres wypożyczenia nie może przekroczyć " + MAX_TOTAL_DAYS + " dni");
+        }
+        period = extendedPeriod;
+        extended = true;
     }
 
     public Money dailyTotal() {
@@ -111,6 +131,10 @@ public class Rental implements Entity<RentalId> {
 
     public RentalStatus status() {
         return status;
+    }
+
+    public boolean wasExtended() {
+        return extended;
     }
 
     public Optional<LocalDate> returnDate() {
