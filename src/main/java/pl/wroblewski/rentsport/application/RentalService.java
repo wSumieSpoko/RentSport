@@ -12,8 +12,12 @@ import pl.wroblewski.rentsport.domain.equipment.EquipmentId;
 import pl.wroblewski.rentsport.domain.equipment.EquipmentRepository;
 import pl.wroblewski.rentsport.domain.event.DomainEventPublisher;
 import pl.wroblewski.rentsport.domain.event.EquipmentRented;
+import pl.wroblewski.rentsport.domain.event.RentalExtended;
+import pl.wroblewski.rentsport.domain.event.RentalReturned;
 import pl.wroblewski.rentsport.domain.rental.PriceCalculator;
 import pl.wroblewski.rentsport.domain.rental.Rental;
+import pl.wroblewski.rentsport.domain.rental.RentalCharge;
+import pl.wroblewski.rentsport.domain.rental.RentalId;
 import pl.wroblewski.rentsport.domain.rental.RentalPeriod;
 import pl.wroblewski.rentsport.domain.rental.RentalRepository;
 
@@ -74,6 +78,33 @@ public class RentalService {
         return rental;
     }
 
+    public RentalCharge returnRental(RentalId rentalId) {
+        Rental rental = findRental(rentalId);
+        Customer customer = findCustomer(rental.customerId());
+        LocalDate today = dates.today();
+        rental.markReturned(today);
+        RentalCharge charge = priceCalculator.calculate(rental, customer, today);
+        for (EquipmentId id : rental.equipmentIds()) {
+            Equipment item = findEquipment(id);
+            item.giveBack();
+            equipmentRepository.save(item);
+        }
+        customer.recordCompletedRental();
+        customers.save(customer);
+        rentals.save(rental);
+        events.publish(new RentalReturned(rentalId, charge.total(), rental.period().overdueDays(today), today));
+        return charge;
+    }
+
+    public Rental extend(RentalId rentalId, int additionalDays) {
+        Rental rental = findRental(rentalId);
+        LocalDate today = dates.today();
+        rental.extend(additionalDays, today);
+        rentals.save(rental);
+        events.publish(new RentalExtended(rentalId, rental.period().plannedEnd(), today));
+        return rental;
+    }
+
     public List<Rental> activeRentals() {
         return rentals.findAll().stream().filter(Rental::isActive).toList();
     }
@@ -84,5 +115,9 @@ public class RentalService {
 
     private Equipment findEquipment(EquipmentId id) {
         return equipmentRepository.findById(id).orElseThrow(() -> new NotFoundException("sprzęt", id));
+    }
+
+    private Rental findRental(RentalId id) {
+        return rentals.findById(id).orElseThrow(() -> new NotFoundException("wypożyczenie", id));
     }
 }

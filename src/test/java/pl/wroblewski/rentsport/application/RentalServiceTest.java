@@ -21,6 +21,7 @@ import pl.wroblewski.rentsport.domain.event.DomainEvent;
 import pl.wroblewski.rentsport.domain.event.DomainEventPublisher;
 import pl.wroblewski.rentsport.domain.rental.PriceCalculator;
 import pl.wroblewski.rentsport.domain.rental.Rental;
+import pl.wroblewski.rentsport.domain.rental.RentalCharge;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryCustomerRepository;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryEquipmentRepository;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryRentalRepository;
@@ -85,5 +86,27 @@ class RentalServiceTest {
     @Test
     void unknownCustomerIsReported() {
         assertThrows(NotFoundException.class, () -> service.rent(new CustomerId("K-404"), List.of(SKIS), 1));
+    }
+
+    @Test
+    void returnSettlesChargeAndReleasesEquipment() {
+        Rental rental = service.rent(JAN, List.of(SKIS, BIKE), 2);
+        today = today.plusDays(3);
+
+        RentalCharge charge = service.returnRental(rental.id());
+
+        assertEquals(Money.of(210), charge.baseFee());
+        assertEquals(Money.of("157.50"), charge.lateFee());
+        assertEquals(EquipmentStatus.AVAILABLE, equipment.findById(SKIS).orElseThrow().status());
+        assertTrue(service.activeRentals().isEmpty());
+    }
+
+    @Test
+    void extendingMovesPlannedEnd() {
+        Rental rental = service.rent(JAN, List.of(SKIS), 2);
+
+        service.extend(rental.id(), 3);
+
+        assertEquals(today.plusDays(5), rental.period().plannedEnd());
     }
 }
