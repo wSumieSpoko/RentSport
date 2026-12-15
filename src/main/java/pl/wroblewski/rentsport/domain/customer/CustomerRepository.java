@@ -1,18 +1,11 @@
 package pl.wroblewski.rentsport.domain.customer;
 
-import java.util.List;
-import java.util.Optional;
+import pl.wroblewski.rentsport.domain.common.Repository;
 
 /**
  * Kolekcja klientów wypożyczalni.
  */
-public interface CustomerRepository {
+public interface CustomerRepository extends Repository<Customer, CustomerId> {
 
     CustomerId nextId();
-
-    void save(Customer customer);
-
-    Optional<Customer> findById(CustomerId id);
-
-    List<Customer> findAll();
 }
