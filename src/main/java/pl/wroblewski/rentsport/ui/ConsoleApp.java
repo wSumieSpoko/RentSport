@@ -13,9 +13,13 @@ import pl.wroblewski.rentsport.application.EquipmentService;
 import pl.wroblewski.rentsport.application.RentalService;
 import pl.wroblewski.rentsport.domain.common.DomainException;
 import pl.wroblewski.rentsport.domain.customer.Customer;
+import pl.wroblewski.rentsport.domain.customer.CustomerId;
 import pl.wroblewski.rentsport.domain.equipment.Equipment;
 import pl.wroblewski.rentsport.domain.equipment.EquipmentCategory;
 import pl.wroblewski.rentsport.domain.equipment.EquipmentId;
+import pl.wroblewski.rentsport.domain.rental.Rental;
+import pl.wroblewski.rentsport.domain.rental.RentalCharge;
+import pl.wroblewski.rentsport.domain.rental.RentalId;
 
 /**
  * Konsolowy interfejs wypożyczalni. Każda pozycja menu wywołuje jeden przypadek użycia.
@@ -49,6 +53,10 @@ public class ConsoleApp {
         menu.put(2, new MenuOption("Lista klientów", this::listCustomers));
         menu.put(3, new MenuOption("Dodaj klienta", this::addCustomer));
         menu.put(4, new MenuOption("Dodaj sprzęt", this::addEquipment));
+        menu.put(5, new MenuOption("Wypożycz sprzęt", this::rent));
+        menu.put(6, new MenuOption("Zwróć sprzęt i rozlicz", this::giveBack));
+        menu.put(7, new MenuOption("Przedłuż wypożyczenie", this::extend));
+        menu.put(8, new MenuOption("Aktywne wypożyczenia", this::listActiveRentals));
         menu.put(9, new MenuOption("Serwis sprzętu", this::service));
         menu.put(10, new MenuOption("Dziennik zdarzeń", () -> printAll(activityLog.get(), "brak zdarzeń")));
         menu.put(11, new MenuOption("Przesuń datę (symulacja)", () -> dateShifter.accept(input.readInt("Ile dni? ", 1, 30))));
@@ -105,11 +113,43 @@ public class ConsoleApp {
         out.println("Dodano " + added.id() + " ze stawką " + added.dailyRate());
     }
 
+    private void rent() {
+        CustomerId customerId = new CustomerId(input.readText("Id klienta: "));
+        List<EquipmentId> ids = input.readList("Id sprzętu (po przecinku): ").stream().map(EquipmentId::new).toList();
+        int days = input.readInt("Liczba dni: ", 1, 60);
+        Rental rental = rentals.rent(customerId, ids, days);
+        out.println("Utworzono wypożyczenie " + rental.id() + ", zwrot do " + rental.period().plannedEnd());
+    }
+
+    private void giveBack() {
+        RentalCharge charge = rentals.returnRental(new RentalId(input.readText("Id wypożyczenia: ")));
+        out.println("Opłata podstawowa: " + charge.baseFee());
+        out.println("Rabat:             -" + charge.discount());
+        out.println("Kara za zwłokę:    +" + charge.lateFee());
+        out.println("DO ZAPŁATY:        " + charge.total());
+    }
+
+    private void extend() {
+        RentalId id = new RentalId(input.readText("Id wypożyczenia: "));
+        Rental rental = rentals.extend(id, input.readInt("O ile dni? ", 1, 60));
+        out.println("Nowy termin zwrotu: " + rental.period().plannedEnd());
+    }
+
     private void printAll(List<String> lines, String emptyMessage) {
         if (lines.isEmpty()) {
             out.println("  (" + emptyMessage + ")");
         }
         lines.forEach(line -> out.println("  " + line));
+    }
+
+    private void listActiveRentals() {
+        if (rentals.activeRentals().isEmpty()) {
+            out.println("  (brak aktywnych wypożyczeń)");
+        }
+        for (Rental r : rentals.activeRentals()) {
+            String overdue = r.isOverdueOn(dates.today()) ? "  [PO TERMINIE]" : "";
+            out.printf("  %-5s klient %-5s sprzęt %s  zwrot do %s%s%n", r.id(), r.customerId(), r.equipmentIds(), r.period().plannedEnd(), overdue);
+        }
     }
 
     private void service() {
