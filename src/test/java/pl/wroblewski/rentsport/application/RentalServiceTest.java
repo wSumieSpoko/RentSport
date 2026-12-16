@@ -22,6 +22,7 @@ import pl.wroblewski.rentsport.domain.event.DomainEventPublisher;
 import pl.wroblewski.rentsport.domain.rental.PriceCalculator;
 import pl.wroblewski.rentsport.domain.rental.Rental;
 import pl.wroblewski.rentsport.domain.rental.RentalCharge;
+import pl.wroblewski.rentsport.domain.rental.eligibility.EligibilityRules;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryCustomerRepository;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryEquipmentRepository;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryRentalRepository;
@@ -48,7 +49,7 @@ class RentalServiceTest {
         DomainEventPublisher publisher = new DomainEventPublisher();
         publisher.subscribe(publishedEvents::add);
         service = new RentalService(new InMemoryRentalRepository(), equipment, customers,
-                new PriceCalculator(), publisher, () -> today);
+                new PriceCalculator(), EligibilityRules.standard(), publisher, () -> today);
     }
 
     @Test

@@ -11,6 +11,7 @@ import pl.wroblewski.rentsport.domain.equipment.EquipmentCategory;
 import pl.wroblewski.rentsport.domain.equipment.EquipmentFactory;
 import pl.wroblewski.rentsport.domain.event.DomainEventPublisher;
 import pl.wroblewski.rentsport.domain.rental.PriceCalculator;
+import pl.wroblewski.rentsport.domain.rental.eligibility.EligibilityRules;
 import pl.wroblewski.rentsport.infrastructure.event.ActivityLog;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryCustomerRepository;
 import pl.wroblewski.rentsport.infrastructure.persistence.InMemoryEquipmentRepository;
@@ -37,7 +38,7 @@ public final class Main {
         var equipmentService = new EquipmentService(equipmentRepository, new EquipmentFactory());
         var customerService = new CustomerService(customerRepository);
         var rentalService = new RentalService(new InMemoryRentalRepository(), equipmentRepository, customerRepository,
-                new PriceCalculator(), events, dates);
+                new PriceCalculator(), EligibilityRules.standard(), events, dates);
         seed(equipmentService, customerService);
 
         var reader = new BufferedReader(new InputStreamReader(System.in));
